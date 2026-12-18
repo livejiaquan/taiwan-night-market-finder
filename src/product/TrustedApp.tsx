@@ -151,6 +151,7 @@ const copy = {
     illustration: "示意插圖，非特定夜市",
     dateCount: (count: number) => `${count} 個`,
     dateCountLabel: (count: number) => `${count} 個依週期有營業`,
+    dateStatus: "，依週期有營業",
     statusLabel: "依判斷篩選",
     statusAll: "全部候選",
     statusConfirmed: "依週期有營業",
@@ -273,6 +274,7 @@ const copy = {
     illustration: "Illustration, not a specific market",
     dateCount: (count: number) => `${count}`,
     dateCountLabel: (count: number) => `${count} scheduled`,
+    dateStatus: ", scheduled",
     statusLabel: "Filter by decision",
     statusAll: "All candidates",
     statusConfirmed: "Scheduled",
@@ -735,7 +737,7 @@ function DateChips({
           const count = counts.get(date) ?? 0;
           return (
             <button
-              aria-label={`${date === today ? `${c.today}，` : ""}${formatDecisionDate(date, locale)}，${c.dateCountLabel(count)}`}
+              aria-label={`${date === today ? c.today : weekday} ${formatCompactDate(date, locale)} ${c.dateCount(count)}${c.dateStatus}`}
               aria-pressed={selected}
               className={clsx(
                 "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm tabular-nums transition-colors",
@@ -749,8 +751,8 @@ function DateChips({
               ref={selected ? selectedRef : undefined}
               type="button"
             >
-              <span className="font-semibold">{date === today ? c.today : weekday}</span>
-              <span className={clsx(selected ? "text-canvas/80" : "text-muted")}>{formatCompactDate(date, locale)}</span>
+              <span className="font-semibold">{date === today ? c.today : weekday}</span>{" "}
+              <span className={clsx(selected ? "text-canvas/80" : "text-muted")}>{formatCompactDate(date, locale)}</span>{" "}
               <span
                 className={clsx(
                   "rounded-full px-2 text-xs font-bold",

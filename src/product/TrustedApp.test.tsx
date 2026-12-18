@@ -225,7 +225,7 @@ describe("trusted public experience", () => {
     const selected = screen
       .getAllByRole("button", { pressed: true })
       .find((button) => button.getAttribute("aria-label")?.includes("8/14"));
-    expect(selected).toHaveAccessibleName(/8 個依週期有營業$/);
+    expect(selected).toHaveAccessibleName(/8 個，依週期有營業$/);
   });
 
   it("moves a client-side detail navigation back to the top", () => {
