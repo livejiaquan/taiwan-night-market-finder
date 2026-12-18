@@ -793,28 +793,28 @@ function ScheduleTile({ market, decision, district, locale }: { market: TrustedM
   return (
     <div
       className={clsx(
-        "relative flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-[20px] p-4",
+        "relative flex min-h-36 flex-col justify-end overflow-hidden rounded-[20px] p-4 pt-14 sm:aspect-[4/3] sm:min-h-0 sm:pt-4",
         tone === "confirmed" && "bg-gradient-to-br from-lantern/35 via-lantern/20 to-gold/30",
         tone === "conflict" && "bg-gradient-to-br from-warn/35 to-warn-soft",
         tone === "degraded" && "bg-gradient-to-br from-idle/30 to-idle-soft",
       )}
     >
       <div className="absolute left-3 top-3">
-        <span className="rounded-full bg-surface shadow-sm [&>span]:bg-transparent">
+        <span className="inline-flex rounded-full bg-surface shadow-sm [&>span]:bg-transparent">
           <DecisionBadge decision={decision} locale={locale} />
         </span>
       </div>
       <span className="absolute right-3 top-3 rounded-full bg-surface px-3 py-1 text-sm font-semibold text-fg shadow-sm">
         {district.shortName}
       </span>
-      <span aria-hidden="true" className="grid grid-cols-7 gap-1">
+      <span aria-hidden="true" className="grid grid-cols-7 gap-1 max-sm:mx-auto max-sm:w-full max-sm:max-w-80">
         {OPENING_DAYS.map((day, index) => {
           const scheduled = market.scheduleDays.includes(day);
           const disputed = conflictDays.includes(day);
           return (
             <span
               className={clsx(
-                "grid aspect-square place-items-center rounded-lg text-sm font-bold",
+                "grid aspect-square place-items-center rounded-lg text-sm font-bold max-sm:aspect-[4/3]",
                 disputed
                   ? "border border-dashed border-warn bg-surface text-warn"
                   : scheduled
