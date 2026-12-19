@@ -71,7 +71,7 @@ const copy = {
     needsCheck: "需再確認",
     sourceChecked: "資料比對",
     upstreamUnknown: "來源未提供更新時間",
-    resultsTitle: "可出發前再確認的候選",
+    resultsTitle: "候選夜市",
     resultsSummary: (confirmed: number, needsCheck: number) =>
       `${confirmed} 個正常週期候選，${needsCheck} 個資料需再確認`,
     noResults: "這個條件下沒有可安全顯示的當日候選",
@@ -146,6 +146,8 @@ const copy = {
     heroUnit: "個夜市依週期排定營業",
     heroCandidates: "個候選，出發前請再確認",
     heroNoneScheduled: (count: number) => `${count} 個依週期排定營業`,
+    heroFiltered: "個符合搜尋的候選",
+    heroFilteredNote: (total: number, matched: number) => `整份名冊該日共 ${total} 個候選，目前搜尋範圍內 ${matched} 個`,
     heroNeedsCheck: (count: number) => `另有 ${count} 個需出發前再確認`,
     heroFreshness: (date: string, days: number) => `名冊比對於 ${date}（${days} 天前）`,
     records: (count: number) => `收錄 ${count} 筆許可夜市`,
@@ -166,7 +168,7 @@ const copy = {
     mapLegendRegistered: "名冊有夜市、當日無",
     mapLegendNone: "名冊無夜市",
     mapTile: (district: string, count: number, registered: number) =>
-      `${district}：所選日期 ${count} 個候選，名冊共 ${registered} 個`,
+      `${district} ${count} 個候選（所選日期），名冊共 ${registered} 個`,
     mapShowAll: "顯示全部行政區",
     cardSource: "來源",
     themeToDark: "切換為深色模式",
@@ -196,7 +198,7 @@ const copy = {
     needsCheck: "Needs checking",
     sourceChecked: "Data checked",
     upstreamUnknown: "Source update time unavailable",
-    resultsTitle: "Candidates to confirm before leaving",
+    resultsTitle: "Candidate markets",
     resultsSummary: (confirmed: number, needsCheck: number) =>
       `${confirmed} scheduled candidates, ${needsCheck} needing confirmation`,
     noResults: "No same-day candidate can be shown safely for this search",
@@ -271,6 +273,8 @@ const copy = {
     heroUnit: "markets scheduled on their regular cycle",
     heroCandidates: "candidates, confirm before you go",
     heroNoneScheduled: (count: number) => `${count} scheduled on their regular cycle`,
+    heroFiltered: "candidates match your search",
+    heroFilteredNote: (total: number, matched: number) => `${total} candidates in the whole register on this date; ${matched} in the current search`,
     heroNeedsCheck: (count: number) => `${count} more need checking before you go`,
     heroFreshness: (date: string, days: number) => `Register checked ${date} (${days} days ago)`,
     records: (count: number) => `${count} licensed markets`,
@@ -291,7 +295,7 @@ const copy = {
     mapLegendRegistered: "Registered, none this date",
     mapLegendNone: "No registered market",
     mapTile: (district: string, count: number, registered: number) =>
-      `${district}: ${count} candidates on this date, ${registered} in the register`,
+      `${district} ${count} candidates on this date, ${registered} in the register`,
     mapShowAll: "Show all districts",
     cardSource: "Source",
     themeToDark: "Switch to dark mode",
@@ -559,7 +563,7 @@ function AppHeader({
   const c = copy[locale];
   return (
     <header className="sticky top-0 z-30 border-b border-edge bg-canvas">
-      <div className={clsx(pageContainer, "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 lg:min-h-20 lg:flex-nowrap lg:py-4")}>
+      <div className={clsx(pageContainer, "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 lg:min-h-20 lg:flex-nowrap lg:py-4")}>
         <a
           className={clsx("flex min-h-11 min-w-0 flex-1 items-center gap-[10px] rounded-md transition-opacity hover:opacity-80 lg:w-72 lg:flex-none", focusRing)}
           href={appUrl("/", new URLSearchParams({ date: getTaipeiToday() }))}
@@ -576,7 +580,7 @@ function AppHeader({
             width={32}
           />
           <span className="min-w-0">
-            <span className="block text-base font-semibold leading-tight tracking-[-0.01em] text-fg sm:truncate">{c.brand}</span>
+            <span className="block text-balance text-base font-semibold leading-tight tracking-[-0.01em] text-fg max-[360px]:text-sm sm:truncate">{c.brand}</span>
             <span className="hidden truncate text-xs font-medium text-muted sm:block">{c.pilot}</span>
           </span>
         </a>
@@ -997,7 +1001,7 @@ function DistrictMap({
       <p className="mt-1 hidden text-sm text-muted lg:block">{c.mapNote}</p>
       <div className="flex flex-1 items-center justify-center py-4">
         <div
-          className="grid w-full gap-1 lg:max-w-[460px]"
+          className="grid w-full gap-1 sm:mx-auto sm:max-w-sm lg:max-w-[460px]"
           style={{
             gridTemplateColumns: `repeat(${DISTRICT_TILE_COLUMNS}, minmax(0, 1fr))`,
             gridAutoRows: "minmax(0, 1fr)",
@@ -1032,7 +1036,7 @@ function DistrictMap({
             const selected = selectedCode === district.code;
             return (
               <button
-                aria-label={c.mapTile(district.shortName, count, registered)}
+                aria-label={c.mapTile(label, count, registered)}
                 aria-pressed={selected}
                 className={clsx(
                   "relative flex aspect-square flex-col items-center justify-center rounded-md text-sm font-bold leading-tight transition",
@@ -1047,7 +1051,7 @@ function DistrictMap({
                 style={style}
                 type="button"
               >
-                <span>{label}</span>
+                <span>{label}</span>{" "}
                 {count ? <span className="text-xs font-bold tabular-nums">{count}</span> : null}
               </button>
             );
@@ -1170,9 +1174,6 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
   const needsCheck = decisions.filter(
     ({ decision }) => decision.status !== "confirmed" && isCandidate(decision),
   );
-  const hasHardStaleData = decisions.some(
-    ({ decision }) => decision.freshness.status === "hard-stale",
-  );
   const visible =
     statusFilter === "confirmed"
       ? confirmed
@@ -1180,7 +1181,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
         ? needsCheck
         : [...confirmed, ...needsCheck];
 
-  // The headline answers "tonight" for the whole register, independent of search filters.
+  // Without a search or district filter the headline covers the whole register; with one, it counts the matches and says what the whole register has.
   const headline = useMemo(() => {
     const all = marketDataset.markets.map((market) => getMarketDecision(market, selectedDay));
     return {
@@ -1189,6 +1190,10 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
       freshness: all[0]?.freshness,
     };
   }, [selectedDay]);
+  // Staleness belongs to the register, so it must not disappear when a search returns nothing.
+  const registerStale = headline.freshness?.status === "hard-stale";
+  const isFiltered = Boolean(location.query || location.districtCode);
+  const matchedCandidates = confirmed.length + needsCheck.length;
 
   const dateCounts = useMemo(
     () =>
@@ -1282,7 +1287,19 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
             {location.date === today ? `${c.tonight} · ` : ""}
             {formatDecisionDate(location.date, locale)} · {c.city}
           </p>
-          {headline.confirmed > 0 ? (
+          {isFiltered ? (
+            <>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
+                  {matchedCandidates}
+                </span>
+                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroFiltered}</span>
+              </h1>
+              <p className="mt-2 text-base text-muted">
+                {c.heroFilteredNote(headline.confirmed + headline.needsCheck, matchedCandidates)}
+              </p>
+            </>
+          ) : headline.confirmed > 0 ? (
             <>
               <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
                 <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
@@ -1300,7 +1317,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
           ) : (
             <>
               <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-4xl font-bold tracking-tight tabular-nums text-warn sm:text-5xl">
+                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
                   {headline.needsCheck}
                 </span>
                 <span className="text-lg font-bold text-fg sm:text-xl">{c.heroCandidates}</span>
@@ -1309,7 +1326,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
             </>
           )}
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            {hasHardStaleData ? (
+            {registerStale ? (
               <Clock3 aria-hidden="true" className="text-warn" size={16} />
             ) : (
               <ShieldCheck aria-hidden="true" className="text-ok" size={16} />
@@ -1320,7 +1337,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
           </p>
           <p className="mt-1 text-sm text-muted">{c.introShort}</p>
 
-          {hasHardStaleData ? (
+          {registerStale ? (
             <div className="mt-4 flex gap-3 rounded-[20px] border border-warn/40 bg-warn-soft p-4 text-warn" role="status">
               <TriangleAlert aria-hidden="true" className="mt-1 shrink-0" size={20} />
               <p className="text-base font-semibold">{c.staleDatasetNotice}</p>
@@ -1367,7 +1384,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
                   locale={locale}
                   market={market}
                   query={location.query}
-                  staleNoticeShown={hasHardStaleData}
+                  staleNoticeShown={registerStale}
                 />
               ))}
             </div>
