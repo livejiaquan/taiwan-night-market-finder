@@ -12,7 +12,6 @@ import {
   Database,
   ExternalLink,
   Info,
-  Languages,
   MapPin,
   Moon,
   Navigation,
@@ -35,7 +34,7 @@ import {
 } from "./marketData";
 import { dayLabels, scheduleText } from "./scheduleText";
 import { districtDataset, getDistrict, pilotDistricts, type TrustedDistrict } from "./districtData";
-import { DISTRICT_TILE_COLUMNS, DISTRICT_TILE_ROWS, districtTiles } from "./districtTiles";
+import { DISTRICT_TILE_COLUMNS, districtTiles } from "./districtTiles";
 import {
   formatCompactDate,
   formatDecisionDate,
@@ -60,7 +59,8 @@ const copy = {
     chooseDate: "選擇日期",
     today: "今天",
     searchLabel: "搜尋夜市或許可區域",
-    searchPlaceholder: "搜尋武聖、東區…",
+    searchPlaceholder: "搜尋夜市",
+    allDistrictsShort: "全部行政區",
     clearSearch: "清除搜尋",
     chooseDistrict: "行政區（選填）",
     allPilotDistricts: "全部本名冊行政區",
@@ -71,7 +71,7 @@ const copy = {
     needsCheck: "需再確認",
     sourceChecked: "資料比對",
     upstreamUnknown: "來源未提供更新時間",
-    resultsTitle: "可出發前再確認的候選",
+    resultsTitle: "候選夜市",
     resultsSummary: (confirmed: number, needsCheck: number) =>
       `${confirmed} 個正常週期候選，${needsCheck} 個資料需再確認`,
     noResults: "這個條件下沒有可安全顯示的當日候選",
@@ -129,7 +129,6 @@ const copy = {
     sourcePage: "查看臺南市政府資料集",
     districtSourcePage: "查看臺南市行政區代碼來源",
     attribution: "資料來源：臺南市政府經濟發展局，政府資料開放授權條款第 1 版。",
-    lab: "視覺原型保留於 lab，不是公共首頁。",
     privacy: "隱私、可近用性與已知限制",
     operability: [
       ["資料更正", "官方資料若有錯誤，請直接聯絡原始提供機關：臺南市已取得設置許可夜市名冊與臺南市各區代碼兩份資料集的頁面都列有聯絡方式。本試行版不承諾回覆時限。"],
@@ -145,15 +144,20 @@ const copy = {
     tonight: "今晚",
     city: "臺南",
     heroUnit: "個夜市依週期排定營業",
+    heroCandidates: "個候選，出發前請再確認",
+    heroNoneScheduled: (count: number) => `${count} 個依週期排定營業`,
+    heroFiltered: "個符合搜尋的候選",
+    heroFilteredNote: (total: number, matched: number) => `整份名冊該日共 ${total} 個候選，目前搜尋範圍內 ${matched} 個`,
     heroNeedsCheck: (count: number) => `另有 ${count} 個需出發前再確認`,
     heroFreshness: (date: string, days: number) => `名冊比對於 ${date}（${days} 天前）`,
     records: (count: number) => `收錄 ${count} 筆許可夜市`,
     illustration: "示意插圖，非特定夜市",
     dateCount: (count: number) => `${count} 個`,
     dateCountLabel: (count: number) => `${count} 個依週期有營業`,
+    dateStatus: "，依週期有營業",
     statusLabel: "依判斷篩選",
-    statusAll: "全部候選",
-    statusConfirmed: "依週期有營業",
+    statusAll: "全部",
+    statusConfirmed: "依週期營業",
     statusCheck: "需再確認",
     viewLabel: "檢視方式",
     viewList: "列表",
@@ -164,7 +168,7 @@ const copy = {
     mapLegendRegistered: "名冊有夜市、當日無",
     mapLegendNone: "名冊無夜市",
     mapTile: (district: string, count: number, registered: number) =>
-      `${district}：所選日期 ${count} 個候選，名冊共 ${registered} 個`,
+      `${district} ${count} 個候選（所選日期），名冊共 ${registered} 個`,
     mapShowAll: "顯示全部行政區",
     cardSource: "來源",
     themeToDark: "切換為深色模式",
@@ -182,7 +186,8 @@ const copy = {
     chooseDate: "Choose a date",
     today: "Today",
     searchLabel: "Search a market or permitted area",
-    searchPlaceholder: "Try 武聖 or 東區…",
+    searchPlaceholder: "Search markets",
+    allDistrictsShort: "All districts",
     clearSearch: "Clear search",
     chooseDistrict: "District (optional)",
     allPilotDistricts: "All pilot districts",
@@ -193,7 +198,7 @@ const copy = {
     needsCheck: "Needs checking",
     sourceChecked: "Data checked",
     upstreamUnknown: "Source update time unavailable",
-    resultsTitle: "Candidates to confirm before leaving",
+    resultsTitle: "Candidate markets",
     resultsSummary: (confirmed: number, needsCheck: number) =>
       `${confirmed} scheduled candidates, ${needsCheck} needing confirmation`,
     noResults: "No same-day candidate can be shown safely for this search",
@@ -251,7 +256,6 @@ const copy = {
     sourcePage: "Open the Tainan City dataset",
     districtSourcePage: "Open the Tainan district-code source",
     attribution: "Source: Economic Development Bureau, Tainan City Government. Open Government Data License 1.0.",
-    lab: "The visual prototype remains in the lab and is not the public homepage.",
     privacy: "Privacy, accessibility, and known limitations",
     operability: [
       ["Corrections", "For errors in the official data, contact the original publishers listed on the Tainan licensed-market and district-code dataset pages. This pilot promises no response time."],
@@ -267,16 +271,21 @@ const copy = {
     tonight: "Tonight",
     city: "Tainan",
     heroUnit: "markets scheduled on their regular cycle",
+    heroCandidates: "candidates, confirm before you go",
+    heroNoneScheduled: (count: number) => `${count} scheduled on their regular cycle`,
+    heroFiltered: "candidates match your search",
+    heroFilteredNote: (total: number, matched: number) => `${total} candidates in the whole register on this date; ${matched} in the current search`,
     heroNeedsCheck: (count: number) => `${count} more need checking before you go`,
     heroFreshness: (date: string, days: number) => `Register checked ${date} (${days} days ago)`,
     records: (count: number) => `${count} licensed markets`,
     illustration: "Illustration, not a specific market",
     dateCount: (count: number) => `${count}`,
     dateCountLabel: (count: number) => `${count} scheduled`,
+    dateStatus: ", scheduled",
     statusLabel: "Filter by decision",
-    statusAll: "All candidates",
+    statusAll: "All",
     statusConfirmed: "Scheduled",
-    statusCheck: "Needs checking",
+    statusCheck: "Check",
     viewLabel: "View",
     viewList: "List",
     viewMap: "District map",
@@ -286,7 +295,7 @@ const copy = {
     mapLegendRegistered: "Registered, none this date",
     mapLegendNone: "No registered market",
     mapTile: (district: string, count: number, registered: number) =>
-      `${district}: ${count} candidates on this date, ${registered} in the register`,
+      `${district} ${count} candidates on this date, ${registered} in the register`,
     mapShowAll: "Show all districts",
     cardSource: "Source",
     themeToDark: "Switch to dark mode",
@@ -501,15 +510,14 @@ function LanguageToggle({ locale, setLocale }: { locale: Locale; setLocale: (loc
   return (
     <div
       aria-label={locale === "zh" ? "語言" : "Language"}
-      className="inline-flex items-center rounded-xl border border-edge bg-surface p-1"
+      className="inline-flex items-center overflow-hidden rounded-xl bg-surface shadow-[inset_0_0_0_1px_rgb(var(--edge))]"
       role="group"
     >
-      <Languages aria-hidden="true" className="mx-2 hidden text-subtle sm:block" size={16} />
       {(["zh", "en"] as const).map((option) => (
         <button
           aria-pressed={locale === option}
           className={clsx(
-            "min-h-11 min-w-11 rounded-lg px-3 text-sm font-bold sm:px-3",
+            "min-h-11 w-11 text-sm font-semibold",
             focusRing,
             locale === option ? "bg-fg text-canvas" : "text-muted hover:bg-raised",
           )}
@@ -531,7 +539,7 @@ function ThemeToggle({ locale }: { locale: Locale }) {
     <button
       aria-label={dark ? c.themeToLight : c.themeToDark}
       className={clsx(
-        "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-edge bg-surface text-muted transition-colors hover:text-fg",
+        "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-surface text-muted shadow-[inset_0_0_0_1px_rgb(var(--edge))] transition-colors hover:text-fg",
         focusRing,
       )}
       onClick={toggle}
@@ -555,9 +563,9 @@ function AppHeader({
   const c = copy[locale];
   return (
     <header className="sticky top-0 z-30 border-b border-edge bg-canvas">
-      <div className={clsx(pageContainer, "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-3 lg:min-h-20 lg:flex-nowrap lg:py-4")}>
+      <div className={clsx(pageContainer, "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 lg:min-h-20 lg:flex-nowrap lg:py-4")}>
         <a
-          className={clsx("flex min-h-11 min-w-0 flex-1 items-center gap-[10px] rounded-lg transition-opacity hover:opacity-80 lg:w-72 lg:flex-none", focusRing)}
+          className={clsx("flex min-h-11 min-w-0 flex-1 items-center gap-[10px] rounded-md transition-opacity hover:opacity-80 lg:w-72 lg:flex-none", focusRing)}
           href={appUrl("/", new URLSearchParams({ date: getTaipeiToday() }))}
           onClick={(event) => {
             event.preventDefault();
@@ -572,7 +580,7 @@ function AppHeader({
             width={32}
           />
           <span className="min-w-0">
-            <span className="block truncate text-base font-semibold tracking-[-0.01em] text-fg">{c.brand}</span>
+            <span className="block text-balance text-base font-semibold leading-tight tracking-[-0.01em] text-fg max-[360px]:text-sm sm:truncate">{c.brand}</span>
             <span className="hidden truncate text-xs font-medium text-muted sm:block">{c.pilot}</span>
           </span>
         </a>
@@ -586,12 +594,12 @@ function AppHeader({
   );
 }
 
-// Airbnb-style search capsule: two labelled segments separated by a hairline.
+// Search capsule: one full-width field. The district filter lives next to the date row.
 function SearchPill({ locale, location }: { locale: Locale; location: LocationState }) {
   const c = copy[locale];
   const { date, query, districtCode } = location;
   return (
-    <div className="flex min-h-14 items-center rounded-full border border-edge bg-surface shadow-[0_3px_12px_rgb(0_0_0/0.08)]">
+    <div className="flex min-h-12 items-center rounded-full border border-edge bg-surface shadow-[0_2px_8px_rgb(0_0_0/0.06)]">
       <div className="relative min-w-0 flex-1">
         <label className="sr-only" htmlFor="market-search">
           {c.searchLabel}
@@ -599,7 +607,7 @@ function SearchPill({ locale, location }: { locale: Locale; location: LocationSt
         <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg" size={20} />
         <input
           autoComplete="off"
-          className="min-h-12 w-full rounded-full bg-transparent py-2 pl-12 pr-12 text-base text-fg outline-hidden placeholder:text-muted focus-visible:ring-2 focus-visible:ring-lantern/40"
+          className="min-h-12 w-full truncate rounded-full bg-transparent py-2 pl-12 pr-12 text-base text-fg text-ellipsis outline-hidden placeholder:text-muted [&::-webkit-search-cancel-button]:hidden focus-visible:ring-2 focus-visible:ring-lantern/40"
           id="market-search"
           name="market-search"
           onChange={(event) =>
@@ -616,7 +624,7 @@ function SearchPill({ locale, location }: { locale: Locale; location: LocationSt
           <button
             aria-label={c.clearSearch}
             className={clsx(
-              "absolute right-1 top-1/2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-raised",
+              "absolute right-0 top-1/2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-raised",
               focusRing,
             )}
             onClick={() =>
@@ -628,31 +636,38 @@ function SearchPill({ locale, location }: { locale: Locale; location: LocationSt
           </button>
         ) : null}
       </div>
-      <span aria-hidden="true" className="h-8 w-px shrink-0 bg-edge" />
-      <div className="min-w-0 shrink-0 basis-[42%] sm:basis-56">
-        <label className="sr-only" htmlFor="district-filter">
-          {c.chooseDistrict}
-        </label>
-        <select
-          className="min-h-12 w-full cursor-pointer truncate rounded-full bg-transparent py-2 pl-4 pr-4 text-base font-semibold text-fg outline-hidden focus-visible:ring-2 focus-visible:ring-lantern/40"
-          id="district-filter"
-          name="district-filter"
-          onChange={(event) =>
-            writeLocation(
-              { pathname: "/", date, query, districtCode: event.target.value },
-              { replace: true, scroll: false },
-            )
-          }
-          value={districtCode}
-        >
-          <option value="">{c.allPilotDistricts}</option>
-          {pilotDistricts.map((district) => (
-            <option key={district.code} value={district.code}>
-              {district.shortName}
-            </option>
-          ))}
-        </select>
-      </div>
+    </div>
+  );
+}
+
+function DistrictSelect({ locale, location }: { locale: Locale; location: LocationState }) {
+  const c = copy[locale];
+  const { date, query, districtCode } = location;
+  return (
+    <div className="relative shrink-0">
+      <label className="sr-only" htmlFor="district-filter">
+        {c.chooseDistrict}
+      </label>
+      <select
+        className="min-h-11 w-full min-w-[132px] max-w-[160px] cursor-pointer appearance-none truncate rounded-full border border-edge bg-surface py-2 pl-4 pr-9 text-sm font-semibold text-fg outline-hidden focus-visible:ring-2 focus-visible:ring-lantern/40"
+        id="district-filter"
+        name="district-filter"
+        onChange={(event) =>
+          writeLocation(
+            { pathname: "/", date, query, districtCode: event.target.value },
+            { replace: true, scroll: false },
+          )
+        }
+        value={districtCode}
+      >
+        <option value="">{c.allDistrictsShort}</option>
+        {pilotDistricts.map((district) => (
+          <option key={district.code} value={district.code}>
+            {district.shortName}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted" size={16} />
     </div>
   );
 }
@@ -702,6 +717,7 @@ function DateChips({
   selectedDate,
   query,
   districtCode,
+  location,
 }: {
   locale: Locale;
   dates: string[];
@@ -709,6 +725,7 @@ function DateChips({
   selectedDate: string;
   query: string;
   districtCode: string;
+  location: LocationState;
 }) {
   const today = getTaipeiToday();
   const c = copy[locale];
@@ -728,17 +745,23 @@ function DateChips({
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{c.chooseDate}</legend>
-      <div className="no-scrollbar -mx-1 flex gap-3 overflow-x-auto px-1 py-1" ref={scrollerRef}>
+      <div className="flex items-center gap-2">
+      <DistrictSelect locale={locale} location={location} />
+      <div className="no-scrollbar relative flex min-w-0 flex-1 snap-x snap-proximity gap-2 overflow-x-auto py-1 max-sm:-mr-4 max-sm:pr-4 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]" ref={scrollerRef}>
         {dates.map((date) => {
           const selected = date === selectedDate;
           const weekday = dayLabels[locale][getScheduleDay(date) as OpeningDay];
           const count = counts.get(date) ?? 0;
           return (
             <button
-              aria-label={`${date === today ? `${c.today}，` : ""}${formatDecisionDate(date, locale)}，${c.dateCountLabel(count)}`}
+              aria-label={
+                count
+                  ? `${date === today ? c.today : weekday} ${formatCompactDate(date, locale)} ${c.dateCount(count)}${c.dateStatus}`
+                  : `${date === today ? c.today : weekday} ${formatCompactDate(date, locale)}，${c.dateCountLabel(0)}`
+              }
               aria-pressed={selected}
               className={clsx(
-                "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm tabular-nums transition-colors",
+                "inline-flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full border px-4 text-sm tabular-nums transition-colors",
                 focusRing,
                 selected
                   ? "border-fg bg-fg text-canvas"
@@ -749,19 +772,22 @@ function DateChips({
               ref={selected ? selectedRef : undefined}
               type="button"
             >
-              <span className="font-semibold">{date === today ? c.today : weekday}</span>
-              <span className={clsx(selected ? "text-canvas/80" : "text-muted")}>{formatCompactDate(date, locale)}</span>
-              <span
-                className={clsx(
-                  "rounded-full px-2 text-xs font-bold",
-                  selected ? "bg-canvas/20" : count ? "bg-lantern/10 text-lantern" : "text-muted",
-                )}
-              >
-                {c.dateCount(count)}
-              </span>
+              <span className="font-semibold">{date === today ? c.today : weekday}</span>{" "}
+              <span className={clsx(selected ? "text-canvas/80" : "text-muted")}>{formatCompactDate(date, locale)}</span>{" "}
+              {count ? (
+                <span
+                  className={clsx(
+                    "rounded-full px-2 text-xs font-bold",
+                    selected ? "bg-canvas/20" : "bg-lantern/10 text-lantern",
+                  )}
+                >
+                  {c.dateCount(count)}
+                </span>
+              ) : null}
             </button>
           );
         })}
+      </div>
       </div>
     </fieldset>
   );
@@ -773,7 +799,7 @@ function DecisionBadge({ decision, locale }: { decision: MarketDecision; locale:
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-extrabold",
+        "inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold",
         tone === "confirmed" && "bg-ok-soft text-ok",
         tone === "conflict" && "bg-warn-soft text-warn",
         tone === "degraded" && "bg-idle-soft text-idle",
@@ -786,27 +812,25 @@ function DecisionBadge({ decision, locale }: { decision: MarketDecision; locale:
 }
 
 
-// The 4:3 media tile stands in for a listing photo: the market's weekly schedule, drawn large.
-function ScheduleTile({ market, decision, district, locale }: { market: TrustedMarket; decision: MarketDecision; district: TrustedDistrict; locale: Locale }) {
+// Weekly schedule strip shown above each market. A badge appears only when it adds
+// information beyond the page-level stale-data notice.
+function ScheduleTile({ market, decision, locale, showBadge }: { market: TrustedMarket; decision: MarketDecision; locale: Locale; showBadge: boolean }) {
   const conflictDays = market.conflicts.flatMap((conflict) => conflict.days);
   const tone = decisionTone(decision);
   return (
     <div
       className={clsx(
-        "relative flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-[20px] p-4",
+        "flex flex-col gap-3 rounded-[20px] p-4",
         tone === "confirmed" && "bg-gradient-to-br from-lantern/35 via-lantern/20 to-gold/30",
         tone === "conflict" && "bg-gradient-to-br from-warn/35 to-warn-soft",
         tone === "degraded" && "bg-gradient-to-br from-idle/30 to-idle-soft",
       )}
     >
-      <div className="absolute left-3 top-3">
-        <span className="rounded-full bg-surface shadow-sm [&>span]:bg-transparent">
+      {showBadge ? (
+        <span className="inline-flex self-start rounded-full bg-surface shadow-sm [&>span]:bg-transparent">
           <DecisionBadge decision={decision} locale={locale} />
         </span>
-      </div>
-      <span className="absolute right-3 top-3 rounded-full bg-surface px-3 py-1 text-sm font-semibold text-fg shadow-sm">
-        {district.shortName}
-      </span>
+      ) : null}
       <span aria-hidden="true" className="grid grid-cols-7 gap-1">
         {OPENING_DAYS.map((day, index) => {
           const scheduled = market.scheduleDays.includes(day);
@@ -814,7 +838,7 @@ function ScheduleTile({ market, decision, district, locale }: { market: TrustedM
           return (
             <span
               className={clsx(
-                "grid aspect-square place-items-center rounded-lg text-sm font-bold",
+                "grid h-8 place-items-center rounded-md text-xs font-bold",
                 disputed
                   ? "border border-dashed border-warn bg-surface text-warn"
                   : scheduled
@@ -841,10 +865,12 @@ function MarketCard({
   query,
   districtCode,
   locale,
+  staleNoticeShown,
 }: {
   market: TrustedMarket;
   district: TrustedDistrict;
   decision: MarketDecision;
+  staleNoticeShown: boolean;
   date: string;
   query: string;
   districtCode: string;
@@ -863,10 +889,10 @@ function MarketCard({
 
   return (
     <article className="group flex flex-col">
-      <ScheduleTile decision={decision} district={district} locale={locale} market={market} />
-      <div className="mt-3 flex items-start justify-between gap-3">
+      <ScheduleTile decision={decision} locale={locale} market={market} showBadge={!(staleNoticeShown && decision.status === "stale")} />
+      <div className="mt-3 flex items-baseline justify-between gap-3">
         <h3 className="text-base font-semibold text-fg">{market.name}</h3>
-        <span className="shrink-0 text-base text-fg">{scheduleText(market.scheduleDays, locale)}</span>
+        <span className="shrink-0 text-sm text-muted">{district.shortName}</span>
       </div>
       <p className="line-clamp-1 text-base text-muted">{market.permittedArea}</p>
       <p className="text-sm text-muted">
@@ -874,7 +900,7 @@ function MarketCard({
       </p>
       <a
         className={clsx(
-          "mt-1 inline-flex min-h-11 items-center gap-1 self-start rounded-sm text-base font-semibold text-fg underline underline-offset-4 transition-colors hover:text-lantern",
+          "mt-1 inline-flex min-h-11 items-center gap-1 self-start rounded-md text-base font-semibold text-fg underline decoration-[1.5px] underline-offset-4 transition-colors hover:text-lantern",
           focusRing,
         )}
         href={url}
@@ -910,16 +936,16 @@ function StatusChips({
     ["check", c.statusCheck],
   ];
   return (
-    <div aria-label={c.statusLabel} className="flex flex-wrap gap-2 sm:gap-2" role="group">
+    <div aria-label={c.statusLabel} className="grid grid-cols-3 gap-1 rounded-xl bg-raised p-1 sm:max-w-md" role="group">
       {options.map(([option, label]) => (
         <button
           aria-pressed={value === option}
           className={clsx(
-            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3 text-sm font-bold transition-colors sm:gap-2 sm:px-4 sm:text-sm",
+            "inline-flex min-h-11 items-center justify-center gap-1 rounded-md px-2 text-sm font-semibold transition-colors",
             focusRing,
             value === option
-              ? "border-fg bg-fg text-canvas"
-              : "border-edge bg-surface text-muted hover:border-lantern/60 hover:text-fg",
+              ? "bg-fg text-canvas"
+              : "text-muted hover:bg-surface hover:text-fg",
           )}
           key={option}
           onClick={() => onChange(option)}
@@ -956,10 +982,10 @@ function DistrictMap({
   return (
     <section
       aria-labelledby="district-map-title"
-      className="flex h-full flex-col bg-raised px-4 py-6 lg:rounded-[20px] lg:p-6"
+      className="flex h-full flex-col border-b border-edge bg-raised px-4 pb-10 pt-6 dark:bg-canvas lg:rounded-[20px] lg:border-b-0 lg:p-6 lg:dark:bg-raised"
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-base font-semibold text-fg" id="district-map-title">
+        <h2 className="text-lg font-bold text-fg" id="district-map-title">
           {c.mapTitle}
         </h2>
         {selectedCode ? (
@@ -973,12 +999,12 @@ function DistrictMap({
         ) : null}
       </div>
       <p className="mt-1 hidden text-sm text-muted lg:block">{c.mapNote}</p>
-      <div className="flex flex-1 items-center justify-center py-3 lg:py-4">
+      <div className="flex flex-1 items-center justify-center py-4">
         <div
-          className="grid w-full max-w-[240px] gap-1 lg:max-w-[460px]"
+          className="grid w-full gap-1 sm:mx-auto sm:max-w-sm lg:max-w-[460px]"
           style={{
             gridTemplateColumns: `repeat(${DISTRICT_TILE_COLUMNS}, minmax(0, 1fr))`,
-            gridTemplateRows: `repeat(${DISTRICT_TILE_ROWS}, minmax(0, 1fr))`,
+            gridAutoRows: "minmax(0, 1fr)",
           }}
         >
           {districtDataset.districts.map((district) => {
@@ -995,8 +1021,8 @@ function DistrictMap({
                 <div
                   aria-hidden="true"
                   className={clsx(
-                    "grid aspect-square place-items-center rounded-md text-xs",
-                    !registered && "text-muted",
+                    "grid h-8 place-items-center rounded-md text-sm lg:aspect-square lg:h-auto",
+                    !registered && "border border-dashed border-edge text-muted",
                     registered && count && "bg-lantern font-bold text-lantern-fg",
                     registered && !count && "border border-edge bg-surface text-fg",
                   )}
@@ -1010,10 +1036,10 @@ function DistrictMap({
             const selected = selectedCode === district.code;
             return (
               <button
-                aria-label={c.mapTile(district.shortName, count, registered)}
+                aria-label={c.mapTile(label, count, registered)}
                 aria-pressed={selected}
                 className={clsx(
-                  "relative flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-bold leading-tight transition",
+                  "relative flex aspect-square flex-col items-center justify-center rounded-md text-sm font-bold leading-tight transition",
                   focusRing,
                   count
                     ? "bg-lantern text-lantern-fg shadow-sm hover:brightness-110"
@@ -1025,24 +1051,24 @@ function DistrictMap({
                 style={style}
                 type="button"
               >
-                <span>{label}</span>
+                <span>{label}</span>{" "}
                 {count ? <span className="text-xs font-bold tabular-nums">{count}</span> : null}
               </button>
             );
           })}
         </div>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
+      <ul className="flex flex-col gap-2 text-sm text-muted">
         <li className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-3 w-3 rounded-xs bg-lantern" />
+          <span aria-hidden="true" className="h-4 w-4 rounded-md bg-lantern" />
           {c.mapLegendOpen}
         </li>
         <li className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-3 w-3 rounded-xs border border-edge bg-surface" />
+          <span aria-hidden="true" className="h-4 w-4 rounded-md border border-edge bg-surface" />
           {c.mapLegendRegistered}
         </li>
         <li className="flex items-center gap-2">
-          <span aria-hidden="true" className="h-3 w-3 rounded-xs border border-dashed border-muted" />
+          <span aria-hidden="true" className="h-4 w-4 rounded-md border border-dashed border-edge" />
           {c.mapLegendNone}
         </li>
       </ul>
@@ -1051,18 +1077,18 @@ function DistrictMap({
 }
 
 const textLinkClass = clsx(
-  "inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-bold text-lantern underline decoration-lantern/40 underline-offset-4 transition-colors hover:decoration-lantern",
+  "inline-flex min-h-11 items-center gap-2 rounded-md text-base font-semibold text-fg underline decoration-[1.5px] underline-offset-4 transition-colors hover:text-lantern",
   focusRing,
 );
 
 function SourceSummary({ headingId, locale }: { headingId: string; locale: Locale }) {
   const c = copy[locale];
   return (
-    <aside className="rounded-2xl border border-edge bg-raised/60 p-4 lg:p-6" aria-labelledby={headingId}>
+    <aside className="rounded-[20px] border border-edge bg-raised/60 p-4 lg:p-6" aria-labelledby={headingId}>
       <div className="flex gap-3">
         <Database aria-hidden="true" className="mt-1 shrink-0 text-lantern" size={20} />
         <div>
-          <h2 className="font-extrabold text-fg" id={headingId}>
+          <h2 className="text-lg font-bold text-fg" id={headingId}>
             {c.sourceScopeTitle}
           </h2>
           <p className="mt-1 text-base text-muted">{c.sourceScope(marketDataset.markets.length)}</p>
@@ -1148,9 +1174,6 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
   const needsCheck = decisions.filter(
     ({ decision }) => decision.status !== "confirmed" && isCandidate(decision),
   );
-  const hasHardStaleData = decisions.some(
-    ({ decision }) => decision.freshness.status === "hard-stale",
-  );
   const visible =
     statusFilter === "confirmed"
       ? confirmed
@@ -1158,7 +1181,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
         ? needsCheck
         : [...confirmed, ...needsCheck];
 
-  // The headline answers "tonight" for the whole register, independent of search filters.
+  // Without a search or district filter the headline covers the whole register; with one, it counts the matches and says what the whole register has.
   const headline = useMemo(() => {
     const all = marketDataset.markets.map((market) => getMarketDecision(market, selectedDay));
     return {
@@ -1167,6 +1190,10 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
       freshness: all[0]?.freshness,
     };
   }, [selectedDay]);
+  // Staleness belongs to the register, so it must not disappear when a search returns nothing.
+  const registerStale = headline.freshness?.status === "hard-stale";
+  const isFiltered = Boolean(location.query || location.districtCode);
+  const matchedCandidates = confirmed.length + needsCheck.length;
 
   const dateCounts = useMemo(
     () =>
@@ -1226,11 +1253,12 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
   return (
     <>
       <div className="border-b border-edge bg-canvas">
-        <div className={clsx(pageContainer, "py-3")}>
+        <div className={clsx(pageContainer, "py-2")}>
           <DateChips
             counts={dateCounts}
             dates={dates}
             districtCode={location.districtCode}
+            location={location}
             locale={locale}
             query={location.query}
             selectedDate={location.date}
@@ -1253,37 +1281,72 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
 
         <section
           aria-labelledby="results-title"
-          className="relative -mx-4 -mt-6 rounded-t-3xl bg-canvas px-4 pb-12 pt-4 shadow-[0_-6px_16px_rgb(0_0_0/0.08)] sm:-mx-6 sm:px-6 lg:order-1 lg:mx-0 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-0 lg:shadow-none"
+          className="relative -mx-4 -mt-4 rounded-t-[20px] bg-canvas px-4 pb-12 pt-6 sm:-mx-6 sm:px-6 lg:order-1 lg:mx-0 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-0"
         >
-          <span aria-hidden="true" className="mx-auto mb-4 block h-1 w-10 rounded-full bg-edge lg:hidden" />
           <p className="text-base font-semibold text-muted">
             {location.date === today ? `${c.tonight} · ` : ""}
             {formatDecisionDate(location.date, locale)} · {c.city}
           </p>
-          <h1 className="mt-1 flex flex-wrap items-baseline gap-x-3">
-            <span className="text-4xl font-black tracking-tight tabular-nums text-lantern sm:text-5xl">
-              {headline.confirmed}
-            </span>
-            <span className="text-lg font-semibold text-fg sm:text-xl">{c.heroUnit}</span>
-          </h1>
-          {headline.needsCheck ? (
-            <p className="mt-1 flex items-center gap-2 text-base font-semibold text-warn">
-              <TriangleAlert aria-hidden="true" size={16} />
-              {c.heroNeedsCheck(headline.needsCheck)}
-            </p>
-          ) : null}
+          {isFiltered ? (
+            <>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
+                  {matchedCandidates}
+                </span>
+                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroFiltered}</span>
+              </h1>
+              <p className="mt-2 text-base text-muted">
+                {c.heroFilteredNote(headline.confirmed + headline.needsCheck, matchedCandidates)}
+              </p>
+            </>
+          ) : headline.confirmed > 0 ? (
+            <>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
+                  {headline.confirmed}
+                </span>
+                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroUnit}</span>
+              </h1>
+              {headline.needsCheck ? (
+                <p className="mt-3 flex items-center gap-2 text-base font-semibold text-warn">
+                  <TriangleAlert aria-hidden="true" size={16} />
+                  {c.heroNeedsCheck(headline.needsCheck)}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
+                  {headline.needsCheck}
+                </span>
+                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroCandidates}</span>
+              </h1>
+              <p className="mt-2 text-base text-muted">{c.heroNoneScheduled(headline.confirmed)}</p>
+            </>
+          )}
           <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            <ShieldCheck aria-hidden="true" className="text-ok" size={16} />
+            {registerStale ? (
+              <Clock3 aria-hidden="true" className="text-warn" size={16} />
+            ) : (
+              <ShieldCheck aria-hidden="true" className="text-ok" size={16} />
+            )}
             {headline.freshness
               ? c.heroFreshness(formatEvidenceDate(headline.freshness.verifiedAt, locale), headline.freshness.ageDays)
               : null}
-            <span aria-hidden="true">·</span>
-            {c.introShort}
           </p>
+          <p className="mt-1 text-sm text-muted">{c.introShort}</p>
 
-          <div className="mt-4 flex flex-col gap-3 border-t border-edge pt-4">
+          {registerStale ? (
+            <div className="mt-4 flex gap-3 rounded-[20px] border border-warn/40 bg-warn-soft p-4 text-warn" role="status">
+              <TriangleAlert aria-hidden="true" className="mt-1 shrink-0" size={20} />
+              <p className="text-base font-semibold">{c.staleDatasetNotice}</p>
+            </div>
+          ) : null}
+
+          <div className="mt-6 flex flex-col gap-3 border-t border-edge pt-6">
             <div className="flex flex-wrap items-baseline gap-x-3">
-              <h2 className="text-lg font-semibold text-fg" id="results-title">
+              <h2 className="text-lg font-bold text-fg" id="results-title">
                 {c.resultsTitle}
               </h2>
               <p aria-live="polite" className="text-sm tabular-nums text-muted">
@@ -1302,22 +1365,15 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
             />
           </div>
 
-          {hasHardStaleData ? (
-            <div className="mt-6 flex gap-3 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-warn" role="status">
-              <TriangleAlert aria-hidden="true" className="mt-1 shrink-0" size={20} />
-              <p className="text-base font-semibold">{c.staleDatasetNotice}</p>
-            </div>
-          ) : null}
-
           {location.invalidDistrictCode ? (
-            <div className="mt-6 flex gap-3 rounded-2xl border border-edge bg-idle-soft p-4 text-idle" role="status">
+            <div className="mt-6 flex gap-3 rounded-[20px] border border-edge bg-idle-soft p-4 text-idle" role="status">
               <Info aria-hidden="true" className="mt-1 shrink-0" size={20} />
               <p className="text-base font-semibold">{c.invalidDistrict}</p>
             </div>
           ) : null}
 
           {visible.length ? (
-            <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2">
+            <div className="mt-6 grid gap-x-6 gap-y-6 sm:grid-cols-2">
               {visible.map(({ market, district, decision }) => (
                 <MarketCard
                   date={location.date}
@@ -1328,6 +1384,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
                   locale={locale}
                   market={market}
                   query={location.query}
+                  staleNoticeShown={registerStale}
                 />
               ))}
             </div>
@@ -1351,7 +1408,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
             </div>
           )}
 
-          <div className="mt-12">
+          <div className="mt-8">
             <SourceSummary headingId="source-scope-title" locale={locale} />
           </div>
         </section>
@@ -1405,7 +1462,7 @@ function EvidenceItem<T>({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="text-sm font-extrabold text-fg">{fieldLabel}</h4>
+          <h4 className="text-sm font-bold text-fg">{fieldLabel}</h4>
           <p className="mt-1 wrap-break-word text-base text-muted">
             {c.fieldValue}：{valueText}
           </p>
@@ -1432,7 +1489,7 @@ function EvidenceItem<T>({
           <dd>{evidence.sourceLabel}</dd>
         </div>
       </dl>
-      <dl className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-raised/70 p-3 text-sm text-muted">
+      <dl className="mt-3 grid grid-cols-3 gap-2 rounded-md bg-raised/70 p-3 text-sm text-muted">
         <div>
           <dt className="font-bold text-fg">{c.retrieved}</dt>
           <dd>{formatEvidenceDate(evidence.retrievedAt, locale)}</dd>
@@ -1498,7 +1555,7 @@ function ShareAction({ market, date, locale }: { market: TrustedMarket; date: st
     <div>
       <button
         className={clsx(
-          "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-edge bg-surface px-4 font-extrabold text-fg transition-colors hover:border-fg disabled:cursor-wait disabled:opacity-60 sm:w-auto",
+          "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-edge bg-surface px-4 font-bold text-fg transition-colors hover:border-fg disabled:cursor-wait disabled:opacity-60 sm:w-auto",
           focusRing,
         )}
         disabled={status === "pending"}
@@ -1544,7 +1601,7 @@ function DetailView({
     <main id="main-content" ref={mainRef} tabIndex={-1}>
       <div className={clsx(pageContainer, "py-6 sm:py-12")}>
         <a
-          className={clsx("inline-flex min-h-11 items-center gap-2 rounded-lg font-bold text-muted transition-colors hover:text-fg", focusRing)}
+          className={clsx("inline-flex min-h-11 items-center gap-2 rounded-md font-bold text-muted transition-colors hover:text-fg", focusRing)}
           href={appUrl("/", new URLSearchParams({ date: location.date, ...(location.query ? { q: location.query } : {}), ...(location.districtCode ? { district: location.districtCode } : {}) }))}
           onClick={(event) => {
             event.preventDefault();
@@ -1561,11 +1618,11 @@ function DetailView({
         </a>
 
         <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start">
-          <article className="overflow-hidden rounded-3xl border border-edge bg-surface shadow-xs">
+          <article className="overflow-hidden rounded-[20px] border border-edge bg-surface shadow-xs">
             <div className="lantern-hero lantern-hero--plain px-4 py-8 sm:px-8">
               <DecisionBadge decision={decision} locale={locale} />
-              <p className="mt-6 text-sm font-extrabold uppercase tracking-[0.16em] text-[#ffc56b]">{c.decisionFor}</p>
-              <h1 className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{market.name}</h1>
+              <p className="mt-6 text-sm font-bold uppercase tracking-[0.16em] text-[#ffc56b]">{c.decisionFor}</p>
+              <h1 className="mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{market.name}</h1>
               <p className="mt-2 text-lg font-semibold text-white/80">{formatDecisionDate(location.date, locale)}</p>
             </div>
 
@@ -1586,19 +1643,19 @@ function DetailView({
 
               <dl className="grid gap-6 sm:grid-cols-2">
                 <div>
-                  <dt className="flex items-center gap-2 text-sm font-extrabold text-subtle">
+                  <dt className="flex items-center gap-2 text-sm font-bold text-subtle">
                     <MapPin aria-hidden="true" size={16} />
                     {c.district}
                   </dt>
-                  <dd className="mt-1 text-xl font-extrabold text-fg">{district.shortName}</dd>
+                  <dd className="mt-1 text-xl font-bold text-fg">{district.shortName}</dd>
                 </div>
                 <div>
-                  <dt className="flex items-center gap-2 text-sm font-extrabold text-subtle">
+                  <dt className="flex items-center gap-2 text-sm font-bold text-subtle">
                     <CalendarDays aria-hidden="true" size={16} />
                     {c.schedule}
                   </dt>
                   <dd className="mt-1">
-                    <span className="block text-xl font-extrabold text-fg">{scheduleText(market.scheduleDays, locale)}</span>
+                    <span className="block text-xl font-bold text-fg">{scheduleText(market.scheduleDays, locale)}</span>
                     <span className="mt-2 block">
                       <WeekDots
                         conflictDays={market.conflicts.flatMap((conflict) => conflict.days)}
@@ -1610,7 +1667,7 @@ function DetailView({
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="flex items-center gap-2 text-sm font-extrabold text-subtle">
+                  <dt className="flex items-center gap-2 text-sm font-bold text-subtle">
                     <MapPin aria-hidden="true" size={16} />
                     {c.permitArea}
                   </dt>
@@ -1627,7 +1684,7 @@ function DetailView({
                 <div>
                   <a
                     className={clsx(
-                      "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-lantern px-6 font-extrabold text-lantern-fg shadow-md transition hover:brightness-110 sm:w-auto",
+                      "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-lantern px-6 font-bold text-lantern-fg shadow-md transition hover:brightness-110 sm:w-auto",
                       focusRing,
                     )}
                     href={mapsUrl}
@@ -1645,13 +1702,13 @@ function DetailView({
             </div>
           </article>
 
-          <aside className="rounded-3xl border border-edge bg-raised/50 p-4 sm:p-6" aria-labelledby="evidence-title">
+          <aside className="rounded-[20px] border border-edge bg-raised/50 p-4 sm:p-6" aria-labelledby="evidence-title">
             <ShieldCheck aria-hidden="true" className="text-ok" size={24} />
-            <h2 className="mt-3 text-2xl font-black text-fg" id="evidence-title">
+            <h2 className="mt-3 text-2xl font-bold text-fg" id="evidence-title">
               {c.evidenceTitle}
             </h2>
             <p className="mt-2 text-base text-muted">{c.evidenceIntro}</p>
-            <h3 className="mt-6 text-sm font-extrabold uppercase tracking-wide text-subtle">{c.officialSchedule}</h3>
+            <h3 className="mt-6 text-sm font-bold uppercase tracking-wide text-subtle">{c.officialSchedule}</h3>
             <div className="mt-3 space-y-3">
               {market.evidence.scheduleDays.map((evidence) => (
                 <EvidenceItem
@@ -1668,7 +1725,7 @@ function DetailView({
                 />
               ))}
             </div>
-            <h3 className="mt-6 text-sm font-extrabold uppercase tracking-wide text-subtle">
+            <h3 className="mt-6 text-sm font-bold uppercase tracking-wide text-subtle">
               {c.otherEvidence}
             </h3>
             <div className="mt-3 space-y-3">
@@ -1727,11 +1784,11 @@ function NotFoundView({ locale, location }: { locale: Locale; location: Location
     <main id="main-content" ref={mainRef} tabIndex={-1}>
       <section className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
         <CircleAlert aria-hidden="true" className="mx-auto text-lantern" size={24} />
-        <h1 className="mt-4 text-3xl font-black text-fg">{c.notFoundTitle}</h1>
+        <h1 className="mt-4 text-3xl font-bold text-fg">{c.notFoundTitle}</h1>
         <p className="mt-3 leading-7 text-muted">{c.notFoundBody}</p>
         <a
           className={clsx(
-            "mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-fg px-6 font-extrabold text-canvas transition-colors hover:bg-lantern hover:text-lantern-fg",
+            "mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-fg px-6 font-bold text-canvas transition-colors hover:bg-lantern hover:text-lantern-fg",
             focusRing,
           )}
           href={appUrl("/", new URLSearchParams({ date: location.date }))}
@@ -1755,7 +1812,7 @@ function NotFoundView({ locale, location }: { locale: Locale; location: Location
 
 function AppFooter({ locale }: { locale: Locale }) {
   const c = copy[locale];
-  const footerLink = clsx("inline-flex min-h-11 items-center gap-1 rounded-sm underline underline-offset-4 transition-colors hover:text-fg", focusRing);
+  const footerLink = clsx("inline-flex min-h-11 items-center gap-1 rounded-md underline underline-offset-4 transition-colors hover:text-fg", focusRing);
   return (
     <footer className="mt-8 border-t border-edge bg-surface">
       <div className={clsx(pageContainer, "flex flex-col gap-3 py-8 text-sm text-muted")}>
@@ -1766,10 +1823,10 @@ function AppFooter({ locale }: { locale: Locale }) {
             <ExternalLink aria-hidden="true" size={16} />
           </a>
         </div>
-        <details className="group rounded-2xl border border-edge bg-canvas">
+        <details className="group rounded-[20px] border border-edge bg-canvas">
           <summary
             className={clsx(
-              "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 font-semibold text-fg",
+              "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[20px] px-4 font-semibold text-fg",
               focusRing,
             )}
           >
@@ -1785,7 +1842,6 @@ function AppFooter({ locale }: { locale: Locale }) {
             ))}
           </dl>
         </details>
-        <p className="text-xs text-subtle">{c.lab}</p>
         <p className="text-xs text-subtle">© 2026 Lim Jia Quan</p>
       </div>
     </footer>

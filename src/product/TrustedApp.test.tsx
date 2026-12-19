@@ -213,7 +213,7 @@ describe("trusted public experience", () => {
     window.history.replaceState({}, "", "/?date=2026-08-14");
     render(<TrustedApp />);
 
-    fireEvent.click(screen.getByRole("button", { name: "東區：所選日期 2 個候選，名冊共 4 個" }));
+    fireEvent.click(screen.getByRole("button", { name: "東區 2 個候選（所選日期），名冊共 4 個" }));
     expect(window.location.search).toContain("district=67000320");
     expect(screen.getByText("2 個正常週期候選，0 個資料需再確認")).toBeInTheDocument();
   });
@@ -225,7 +225,7 @@ describe("trusted public experience", () => {
     const selected = screen
       .getAllByRole("button", { pressed: true })
       .find((button) => button.getAttribute("aria-label")?.includes("8/14"));
-    expect(selected).toHaveAccessibleName(/8 個依週期有營業$/);
+    expect(selected).toHaveAccessibleName(/8 個，依週期有營業$/);
   });
 
   it("moves a client-side detail navigation back to the top", () => {
