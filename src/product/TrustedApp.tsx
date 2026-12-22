@@ -121,8 +121,12 @@ const copy = {
     fieldName: "夜市名稱",
     fieldPermitArea: "許可路段或區域",
     fieldNavigation: "Maps 搜尋字串",
-    staleDatasetNotice: (date: string, days: number) =>
-      `名冊已 ${days} 天沒有重新比對（上次 ${date}），以下夜市出發前都要再確認。`,
+    staleDatasetNotice: (date: ReactNode, days: number, hasResults: boolean) => (
+      <>
+        <strong className="font-semibold">名冊已 {days} 天沒有重新比對</strong>（上次 {date}），
+        {hasResults ? "以下夜市出發前都要再確認。" : "名冊上的夜市出發前都要再確認。"}
+      </>
+    ),
     staleDetailNotice:
       "這個判斷使用的名冊也已超過 90 天未重新比對；即使另有來源衝突，出發前仍需重新確認。",
     conflictExplanation:
@@ -250,8 +254,15 @@ const copy = {
     fieldName: "Market name",
     fieldPermitArea: "Permitted area",
     fieldNavigation: "Maps search query",
-    staleDatasetNotice: (date: string, days: number) =>
-      `The register hasn't been rechecked in ${days} ${plural(days, "day", "days")} (last checked ${date}). Confirm each market below before you go.`,
+    staleDatasetNotice: (date: ReactNode, days: number, hasResults: boolean) => (
+      <>
+        <strong className="font-semibold">
+          Register not rechecked for {days} {plural(days, "day", "days")}
+        </strong>{" "}
+        (last {date}).{" "}
+        {hasResults ? "Confirm each market below before you go." : "Confirm any market before you go."}
+      </>
+    ),
     staleDetailNotice:
       "The register behind this decision has also gone unchecked for over 90 days. Confirm again before travel, even when a separate source conflict is shown.",
     conflictExplanation:
@@ -919,6 +930,12 @@ function MarketCard({
 }) {
   const c = copy[locale];
   const scheduleEvidence = market.evidence.scheduleDays[0];
+  // Every record currently comes from the one register named in the summary and the coverage
+  // card, so the per-card source line appears only for a record checked elsewhere or on another day.
+  const scheduleCheckedOn = formatEvidenceDate(scheduleEvidence.verifiedAt, locale);
+  const differsFromRegister =
+    scheduleEvidence.publisher !== marketDataset.source.publisher ||
+    scheduleCheckedOn !== formatEvidenceDate(marketDataset.source.retrievedAt, locale);
   // A badge appears only when it adds information beyond the page-level stale-data notice.
   const showBadge = !(staleNoticeShown && decision.status === "stale");
   const url = appUrl(
@@ -943,15 +960,17 @@ function MarketCard({
         </span>
       ) : null}
       <WeekStrip decision={decision} locale={locale} market={market} />
-      <p className="mt-3 text-sm text-muted">
-        {scheduleEvidence.publisher} ·{" "}
-        <span className="whitespace-nowrap">
-          {c.checkedAt} {formatEvidenceDate(scheduleEvidence.verifiedAt, locale)}
-        </span>
-      </p>
+      {differsFromRegister ? (
+        <p className="mt-3 text-sm text-muted">
+          {scheduleEvidence.publisher} ·{" "}
+          <span className="whitespace-nowrap">
+            {c.checkedAt} {scheduleCheckedOn}
+          </span>
+        </p>
+      ) : null}
       <a
         className={clsx(
-          "inline-flex min-h-11 items-center gap-1 self-start rounded-md text-base font-semibold text-fg underline decoration-[1.5px] underline-offset-4 transition-colors hover:text-lantern",
+          "mt-2 inline-flex min-h-11 items-center gap-1 self-start rounded-md text-base font-semibold text-fg underline decoration-[1.5px] underline-offset-4 transition-colors hover:text-lantern",
           focusRing,
         )}
         href={url}
@@ -1383,12 +1402,15 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
           )}
 
           {registerStale && headline.freshness ? (
-            <div className="mt-4 flex gap-3 rounded-[20px] border border-warn/40 bg-warn-soft p-4 text-warn" role="status">
-              <Clock3 aria-hidden="true" className="mt-1 shrink-0" size={20} />
-              <p className="text-base font-semibold">
+            <div className="mt-4 flex gap-3 rounded-[20px] border border-warn/40 bg-warn-soft px-4 py-3 text-warn" role="status">
+              <Clock3 aria-hidden="true" className="mt-1 shrink-0" size={18} />
+              <p className="text-base leading-relaxed">
                 {c.staleDatasetNotice(
-                  formatEvidenceDate(headline.freshness.verifiedAt, locale),
+                  <span className="whitespace-nowrap">
+                    {formatEvidenceDate(headline.freshness.verifiedAt, locale)}
+                  </span>,
                   headline.freshness.ageDays,
+                  matchedCandidates > 0,
                 )}
               </p>
             </div>

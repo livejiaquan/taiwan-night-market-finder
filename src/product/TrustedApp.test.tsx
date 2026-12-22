@@ -115,7 +115,7 @@ describe("trusted public experience", () => {
     render(<TrustedApp />);
 
     expect(screen.getByText("0 個正常週期候選，7 個資料需再確認")).toBeInTheDocument();
-    expect(screen.getByText(/名冊已 9[0-9] 天沒有重新比對（上次 2026年8月9日）/)).toBeInTheDocument();
+    expect(screen.getByText(/名冊已 9[0-9] 天沒有重新比對/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "武聖夜市" })).not.toBeInTheDocument();
   });
 
@@ -129,6 +129,20 @@ describe("trusted public experience", () => {
     // Every candidate needs checking, so the decision tabs would only repeat the same number.
     expect(screen.queryByRole("group", { name: "依判斷篩選" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(7);
+    // Source and check date are page-level facts; cards do not repeat them.
+    for (const card of screen.getAllByRole("article")) {
+      expect(card).not.toHaveTextContent("臺南市政府經濟發展局");
+    }
+  });
+
+  it("keeps the stale notice without pointing at an empty list", () => {
+    vi.setSystemTime(new Date("2026-11-10T00:00:00Z"));
+    window.history.replaceState({}, "", "/?date=2026-11-15&q=不存在的夜市");
+    render(<TrustedApp />);
+
+    const notice = screen.getByText(/名冊已 9[0-9] 天沒有重新比對/).closest("p");
+    expect(notice).toHaveTextContent("名冊上的夜市出發前都要再確認。");
+    expect(notice).not.toHaveTextContent("以下夜市");
   });
 
   it("shows dataset staleness even when a day-specific conflict wins the decision status", () => {
@@ -138,7 +152,7 @@ describe("trusted public experience", () => {
 
     expect(screen.getByText("0 個正常週期候選，1 個資料需再確認")).toBeInTheDocument();
     expect(screen.getByText("資料來源對這一天有分歧")).toBeInTheDocument();
-    expect(screen.getByText(/名冊已 9[0-9] 天沒有重新比對（上次 2026年8月9日）/)).toBeInTheDocument();
+    expect(screen.getByText(/名冊已 9[0-9] 天沒有重新比對/)).toBeInTheDocument();
   });
 
   it("does not show stale schedule evidence as green while retaining the separately fresh district reference", () => {
