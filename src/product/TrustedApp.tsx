@@ -47,6 +47,10 @@ import {
 type Locale = "zh" | "en";
 type MarketDecision = ReturnType<typeof getMarketDecision>;
 
+function plural(count: number, one: string, many: string) {
+  return count === 1 ? one : many;
+}
+
 const copy = {
   zh: {
     brand: "今晚哪裡有市",
@@ -117,8 +121,8 @@ const copy = {
     fieldName: "夜市名稱",
     fieldPermitArea: "許可路段或區域",
     fieldNavigation: "Maps 搜尋字串",
-    staleDatasetNotice:
-      "這份名冊已超過 90 天未重新比對；只列出舊名冊中曾排定所選星期的項目，而且全部需要出發前再確認。",
+    staleDatasetNotice: (date: string, days: number) =>
+      `名冊已 ${days} 天沒有重新比對（上次 ${date}），以下夜市出發前都要再確認。`,
     staleDetailNotice:
       "這個判斷使用的名冊也已超過 90 天未重新比對；即使另有來源衝突，出發前仍需重新確認。",
     conflictExplanation:
@@ -143,11 +147,13 @@ const copy = {
     introShort: "依官方名冊的正常週期整理，不是即時開門保證。",
     tonight: "今晚",
     city: "臺南",
-    heroUnit: "個夜市依週期排定營業",
-    heroCandidates: "個候選，出發前請再確認",
-    heroNoneScheduled: (count: number) => `${count} 個依週期排定營業`,
-    heroFiltered: "個符合搜尋的候選",
-    heroFilteredNote: (total: number, matched: number) => `整份名冊該日共 ${total} 個候選，目前搜尋範圍內 ${matched} 個`,
+    // Count-taking strings share one signature across locales; Chinese ignores the count.
+    heroUnit: () => "個夜市依週期排定營業",
+    heroCandidates: () => "個候選，出發前請再確認",
+    heroStale: (_count: number, weekday: string) => `個夜市名冊上排在${weekday}`,
+    heroFiltered: (_count: number, district: string | null, searched: boolean) =>
+      searched ? (district ? `個${district}候選符合搜尋` : "個符合搜尋的候選") : `個候選在${district ?? ""}`,
+    heroFilteredNote: (total: number) => `整份名冊這天共 ${total} 個候選`,
     heroNeedsCheck: (count: number) => `另有 ${count} 個需出發前再確認`,
     heroFreshness: (date: string, days: number) => `名冊比對於 ${date}（${days} 天前）`,
     records: (count: number) => `收錄 ${count} 筆許可夜市`,
@@ -200,7 +206,7 @@ const copy = {
     upstreamUnknown: "Source update time unavailable",
     resultsTitle: "Candidate markets",
     resultsSummary: (confirmed: number, needsCheck: number) =>
-      `${confirmed} scheduled candidates, ${needsCheck} needing confirmation`,
+      `${confirmed} scheduled ${plural(confirmed, "candidate", "candidates")}, ${needsCheck} needing confirmation`,
     noResults: "No same-day candidate can be shown safely for this search",
     noResultsHint: "The matching market may not be scheduled that day. Clear search or choose another date.",
     schedule: "Regular days",
@@ -244,8 +250,8 @@ const copy = {
     fieldName: "Market name",
     fieldPermitArea: "Permitted area",
     fieldNavigation: "Maps search query",
-    staleDatasetNotice:
-      "This register has not been checked for over 90 days. Only entries previously scheduled for this weekday are shown, and every one needs confirmation before travel.",
+    staleDatasetNotice: (date: string, days: number) =>
+      `The register hasn't been rechecked in ${days} ${plural(days, "day", "days")} (last checked ${date}). Confirm each market below before you go.`,
     staleDetailNotice:
       "The register behind this decision has also gone unchecked for over 90 days. Confirm again before travel, even when a separate source conflict is shown.",
     conflictExplanation:
@@ -270,13 +276,25 @@ const copy = {
     introShort: "Regular schedule from the official register—not live opening status.",
     tonight: "Tonight",
     city: "Tainan",
-    heroUnit: "markets scheduled on their regular cycle",
-    heroCandidates: "candidates, confirm before you go",
-    heroNoneScheduled: (count: number) => `${count} scheduled on their regular cycle`,
-    heroFiltered: "candidates match your search",
-    heroFilteredNote: (total: number, matched: number) => `${total} candidates in the whole register on this date; ${matched} in the current search`,
-    heroNeedsCheck: (count: number) => `${count} more need checking before you go`,
-    heroFreshness: (date: string, days: number) => `Register checked ${date} (${days} days ago)`,
+    heroUnit: (count: number) =>
+      count === 1 ? "market scheduled on its regular cycle" : "markets scheduled on their regular cycle",
+    heroCandidates: (count: number) => `${plural(count, "candidate", "candidates")}, confirm before you go`,
+    heroStale: (count: number, weekday: string) =>
+      count === 1 ? `market listed for ${weekday} in the register` : `markets listed for ${weekday} in the register`,
+    heroFiltered: (count: number, district: string | null, searched: boolean) => {
+      const noun = plural(count, "candidate", "candidates");
+      if (!searched) {
+        return `${noun} in ${district ?? ""}`;
+      }
+      const verb = count === 1 ? "matches" : "match";
+      return district ? `${noun} in ${district} ${verb} your search` : `${noun} ${verb} your search`;
+    },
+    heroFilteredNote: (total: number) =>
+      `${total} ${plural(total, "candidate", "candidates")} in the whole register on this date`,
+    heroNeedsCheck: (count: number) =>
+      `${count} more ${count === 1 ? "needs" : "need"} checking before you go`,
+    heroFreshness: (date: string, days: number) =>
+      `Register checked ${date} (${days} ${plural(days, "day", "days")} ago)`,
     records: (count: number) => `${count} licensed markets`,
     illustration: "Illustration, not a specific market",
     dateCount: (count: number) => `${count}`,
@@ -295,7 +313,7 @@ const copy = {
     mapLegendRegistered: "Registered, none this date",
     mapLegendNone: "No registered market",
     mapTile: (district: string, count: number, registered: number) =>
-      `${district} ${count} candidates on this date, ${registered} in the register`,
+      `${district} ${count} ${plural(count, "candidate", "candidates")} on this date, ${registered} in the register`,
     mapShowAll: "Show all districts",
     cardSource: "Source",
     themeToDark: "Switch to dark mode",
@@ -486,17 +504,48 @@ function useMediaQuery(query: string) {
   return matches;
 }
 
+const THEME_STORAGE_KEY = "night-market-theme";
+// Matches the light and dark --canvas tokens in index.css; index.html sets the same values before first paint.
+const THEME_COLORS = { light: "#ffffff", dark: "#0e1424" } as const;
+
+function readStoredTheme() {
+  try {
+    const stored = window.localStorage?.getItem(THEME_STORAGE_KEY);
+    return stored === "dark" || stored === "light" ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    document
+      .querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? THEME_COLORS.dark : THEME_COLORS.light);
   }, [dark]);
+
+  // Until the visitor picks a theme, keep following the system setting.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") {
+      return;
+    }
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => {
+      if (!readStoredTheme()) {
+        setDark(query.matches);
+      }
+    };
+    query.addEventListener("change", follow);
+    return () => query.removeEventListener("change", follow);
+  }, []);
 
   const toggle = () => {
     const next = !dark;
     try {
-      window.localStorage?.setItem("night-market-theme", next ? "dark" : "light");
+      window.localStorage?.setItem(THEME_STORAGE_KEY, next ? "dark" : "light");
     } catch {
       // The theme still switches for this visit when storage is blocked.
     }
@@ -812,26 +861,15 @@ function DecisionBadge({ decision, locale }: { decision: MarketDecision; locale:
 }
 
 
-// Weekly schedule strip shown above each market. A badge appears only when it adds
-// information beyond the page-level stale-data notice.
-function ScheduleTile({ market, decision, locale, showBadge }: { market: TrustedMarket; decision: MarketDecision; locale: Locale; showBadge: boolean }) {
+// Flat weekly strip inside each market card. Filled cells are the register's regular
+// days; the selected date gets an outline. The visual strip is hidden from assistive
+// technology and replaced by the same facts as text.
+function WeekStrip({ market, decision, locale }: { market: TrustedMarket; decision: MarketDecision; locale: Locale }) {
+  const c = copy[locale];
   const conflictDays = market.conflicts.flatMap((conflict) => conflict.days);
-  const tone = decisionTone(decision);
   return (
-    <div
-      className={clsx(
-        "flex flex-col gap-3 rounded-[20px] p-4",
-        tone === "confirmed" && "bg-gradient-to-br from-lantern/35 via-lantern/20 to-gold/30",
-        tone === "conflict" && "bg-gradient-to-br from-warn/35 to-warn-soft",
-        tone === "degraded" && "bg-gradient-to-br from-idle/30 to-idle-soft",
-      )}
-    >
-      {showBadge ? (
-        <span className="inline-flex self-start rounded-full bg-surface shadow-sm [&>span]:bg-transparent">
-          <DecisionBadge decision={decision} locale={locale} />
-        </span>
-      ) : null}
-      <span aria-hidden="true" className="grid grid-cols-7 gap-1">
+    <div className="mt-3">
+      <span aria-hidden="true" className="grid grid-cols-7 gap-1.5">
         {OPENING_DAYS.map((day, index) => {
           const scheduled = market.scheduleDays.includes(day);
           const disputed = conflictDays.includes(day);
@@ -840,11 +878,11 @@ function ScheduleTile({ market, decision, locale, showBadge }: { market: Trusted
               className={clsx(
                 "grid h-8 place-items-center rounded-md text-xs font-bold",
                 disputed
-                  ? "border border-dashed border-warn bg-surface text-warn"
+                  ? "border border-dashed border-warn bg-warn-soft text-warn"
                   : scheduled
                     ? "bg-lantern text-lantern-fg"
-                    : "bg-surface/70 text-muted",
-                day === decision.day && "ring-2 ring-fg ring-offset-2 ring-offset-transparent",
+                    : "bg-raised text-muted",
+                day === decision.day && "ring-2 ring-lantern ring-offset-2 ring-offset-surface",
               )}
               key={day}
             >
@@ -852,6 +890,9 @@ function ScheduleTile({ market, decision, locale, showBadge }: { market: Trusted
             </span>
           );
         })}
+      </span>
+      <span className="sr-only">
+        {c.schedule}：{scheduleText(market.scheduleDays, locale)}
       </span>
     </div>
   );
@@ -878,6 +919,8 @@ function MarketCard({
 }) {
   const c = copy[locale];
   const scheduleEvidence = market.evidence.scheduleDays[0];
+  // A badge appears only when it adds information beyond the page-level stale-data notice.
+  const showBadge = !(staleNoticeShown && decision.status === "stale");
   const url = appUrl(
     `/market/${encodeURIComponent(market.id)}`,
     new URLSearchParams({
@@ -888,19 +931,27 @@ function MarketCard({
   );
 
   return (
-    <article className="group flex flex-col">
-      <ScheduleTile decision={decision} locale={locale} market={market} showBadge={!(staleNoticeShown && decision.status === "stale")} />
-      <div className="mt-3 flex items-baseline justify-between gap-3">
-        <h3 className="text-base font-semibold text-fg">{market.name}</h3>
+    <article className="flex flex-col rounded-[20px] border border-edge bg-surface px-4 pb-2 pt-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-lg font-bold text-fg">{market.name}</h3>
         <span className="shrink-0 text-sm text-muted">{district.shortName}</span>
       </div>
-      <p className="line-clamp-1 text-base text-muted">{market.permittedArea}</p>
-      <p className="text-sm text-muted">
-        {scheduleEvidence.publisher} · {c.checkedAt} {formatEvidenceDate(scheduleEvidence.verifiedAt, locale)}
+      <p className="mt-1 line-clamp-2 text-base leading-snug text-muted">{market.permittedArea}</p>
+      {showBadge ? (
+        <span className="mt-3 self-start">
+          <DecisionBadge decision={decision} locale={locale} />
+        </span>
+      ) : null}
+      <WeekStrip decision={decision} locale={locale} market={market} />
+      <p className="mt-3 text-sm text-muted">
+        {scheduleEvidence.publisher} ·{" "}
+        <span className="whitespace-nowrap">
+          {c.checkedAt} {formatEvidenceDate(scheduleEvidence.verifiedAt, locale)}
+        </span>
       </p>
       <a
         className={clsx(
-          "mt-1 inline-flex min-h-11 items-center gap-1 self-start rounded-md text-base font-semibold text-fg underline decoration-[1.5px] underline-offset-4 transition-colors hover:text-lantern",
+          "inline-flex min-h-11 items-center gap-1 self-start rounded-md text-base font-semibold text-fg underline decoration-[1.5px] underline-offset-4 transition-colors hover:text-lantern",
           focusRing,
         )}
         href={url}
@@ -982,7 +1033,7 @@ function DistrictMap({
   return (
     <section
       aria-labelledby="district-map-title"
-      className="flex h-full flex-col border-b border-edge bg-raised px-4 pb-10 pt-6 dark:bg-canvas lg:rounded-[20px] lg:border-b-0 lg:p-6 lg:dark:bg-raised"
+      className="flex h-full flex-col border-y border-edge bg-raised px-4 pb-10 pt-6 dark:bg-canvas lg:rounded-[20px] lg:border-y-0 lg:p-6 lg:dark:bg-raised"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-bold text-fg" id="district-map-title">
@@ -1174,10 +1225,13 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
   const needsCheck = decisions.filter(
     ({ decision }) => decision.status !== "confirmed" && isCandidate(decision),
   );
+  // The decision tabs only help when the list mixes both groups; otherwise they repeat one number three times.
+  const showStatusChips = confirmed.length > 0 && needsCheck.length > 0;
+  const effectiveFilter: StatusFilter = showStatusChips ? statusFilter : "all";
   const visible =
-    statusFilter === "confirmed"
+    effectiveFilter === "confirmed"
       ? confirmed
-      : statusFilter === "check"
+      : effectiveFilter === "check"
         ? needsCheck
         : [...confirmed, ...needsCheck];
 
@@ -1194,6 +1248,11 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
   const registerStale = headline.freshness?.status === "hard-stale";
   const isFiltered = Boolean(location.query || location.districtCode);
   const matchedCandidates = confirmed.length + needsCheck.length;
+  const filteredDistrictName = location.districtCode ? getDistrict(location.districtCode).shortName : null;
+  const selectedWeekday = new Intl.DateTimeFormat(locale === "zh" ? "zh-TW" : "en-US", {
+    timeZone: "UTC",
+    weekday: locale === "zh" ? "short" : "long",
+  }).format(new Date(`${location.date}T12:00:00Z`));
 
   const dateCounts = useMemo(
     () =>
@@ -1250,6 +1309,11 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
     );
   };
 
+  const heroNumber = (value: number) => (
+    <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">{value}</span>
+  );
+  const heroText = (text: string) => <span className="text-lg font-bold text-fg sm:text-xl">{text}</span>;
+
   return (
     <>
       <div className="border-b border-edge bg-canvas">
@@ -1266,8 +1330,78 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
         </div>
       </div>
 
-      <div className={clsx(pageContainer, "lg:grid lg:grid-cols-[minmax(0,638fr)_minmax(0,658fr)] lg:gap-12 lg:pt-8")}>
-        <div className="-mx-4 sm:-mx-6 lg:order-2 lg:mx-0">
+      {/* DOM order is the phone reading order (answer, map, list). On wide screens the map
+          moves to a sticky right column and the answer and list stack on the left. */}
+      <div
+        className={clsx(
+          pageContainer,
+          "lg:grid lg:grid-cols-[minmax(0,638fr)_minmax(0,658fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:pt-8",
+        )}
+      >
+        <section aria-labelledby="answer-title" className="pb-6 pt-5 lg:col-start-1 lg:row-start-1 lg:pt-0">
+          <p className="text-base font-semibold text-muted">
+            {location.date === today ? `${c.tonight} · ` : ""}
+            {formatDecisionDate(location.date, locale)} · {c.city}
+          </p>
+          {isFiltered ? (
+            <>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2" id="answer-title">
+                {heroNumber(matchedCandidates)}
+                {" "}
+                {heroText(c.heroFiltered(matchedCandidates, filteredDistrictName, Boolean(location.query)))}
+              </h1>
+              <p className="mt-1 text-base text-muted">
+                {c.heroFilteredNote(headline.confirmed + headline.needsCheck)}
+              </p>
+            </>
+          ) : registerStale ? (
+            <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2" id="answer-title">
+              {heroNumber(headline.needsCheck)}
+              {" "}
+              {heroText(c.heroStale(headline.needsCheck, selectedWeekday))}
+            </h1>
+          ) : headline.confirmed > 0 || headline.needsCheck === 0 ? (
+            <>
+              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2" id="answer-title">
+                {heroNumber(headline.confirmed)}
+                {" "}
+                {heroText(c.heroUnit(headline.confirmed))}
+              </h1>
+              {headline.needsCheck ? (
+                <p className="mt-2 flex items-center gap-2 text-base font-semibold text-warn">
+                  <TriangleAlert aria-hidden="true" size={16} />
+                  {c.heroNeedsCheck(headline.needsCheck)}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2" id="answer-title">
+              {heroNumber(headline.needsCheck)}
+              {" "}
+              {heroText(c.heroCandidates(headline.needsCheck))}
+            </h1>
+          )}
+
+          {registerStale && headline.freshness ? (
+            <div className="mt-4 flex gap-3 rounded-[20px] border border-warn/40 bg-warn-soft p-4 text-warn" role="status">
+              <Clock3 aria-hidden="true" className="mt-1 shrink-0" size={20} />
+              <p className="text-base font-semibold">
+                {c.staleDatasetNotice(
+                  formatEvidenceDate(headline.freshness.verifiedAt, locale),
+                  headline.freshness.ageDays,
+                )}
+              </p>
+            </div>
+          ) : headline.freshness ? (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <ShieldCheck aria-hidden="true" className="text-ok" size={16} />
+              {c.heroFreshness(formatEvidenceDate(headline.freshness.verifiedAt, locale), headline.freshness.ageDays)}
+            </p>
+          ) : null}
+          <p className={clsx("text-sm text-muted", registerStale ? "mt-3" : "mt-1")}>{c.introShort}</p>
+        </section>
+
+        <div className="-mx-4 sm:-mx-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mx-0">
           <div className="lg:sticky lg:top-[120px] lg:h-[calc(100vh-152px)]">
             <DistrictMap
               candidateCounts={candidateCounts}
@@ -1281,99 +1415,39 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
 
         <section
           aria-labelledby="results-title"
-          className="relative -mx-4 -mt-4 rounded-t-[20px] bg-canvas px-4 pb-12 pt-6 sm:-mx-6 sm:px-6 lg:order-1 lg:mx-0 lg:mt-0 lg:rounded-none lg:px-0 lg:pt-0"
+          className="relative -mx-4 -mt-4 rounded-t-[20px] bg-canvas px-4 pt-6 sm:-mx-6 sm:px-6 lg:col-start-1 lg:row-start-2 lg:mx-0 lg:mt-0 lg:rounded-none lg:border-t lg:border-edge lg:px-0 lg:pb-12 lg:pt-6"
         >
-          <p className="text-base font-semibold text-muted">
-            {location.date === today ? `${c.tonight} · ` : ""}
-            {formatDecisionDate(location.date, locale)} · {c.city}
-          </p>
-          {isFiltered ? (
-            <>
-              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
-                  {matchedCandidates}
-                </span>
-                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroFiltered}</span>
-              </h1>
-              <p className="mt-2 text-base text-muted">
-                {c.heroFilteredNote(headline.confirmed + headline.needsCheck, matchedCandidates)}
-              </p>
-            </>
-          ) : headline.confirmed > 0 ? (
-            <>
-              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
-                  {headline.confirmed}
-                </span>
-                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroUnit}</span>
-              </h1>
-              {headline.needsCheck ? (
-                <p className="mt-3 flex items-center gap-2 text-base font-semibold text-warn">
-                  <TriangleAlert aria-hidden="true" size={16} />
-                  {c.heroNeedsCheck(headline.needsCheck)}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <h1 className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-4xl font-bold tracking-tight tabular-nums text-lantern sm:text-5xl">
-                  {headline.needsCheck}
-                </span>
-                <span className="text-lg font-bold text-fg sm:text-xl">{c.heroCandidates}</span>
-              </h1>
-              <p className="mt-2 text-base text-muted">{c.heroNoneScheduled(headline.confirmed)}</p>
-            </>
-          )}
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            {registerStale ? (
-              <Clock3 aria-hidden="true" className="text-warn" size={16} />
-            ) : (
-              <ShieldCheck aria-hidden="true" className="text-ok" size={16} />
-            )}
-            {headline.freshness
-              ? c.heroFreshness(formatEvidenceDate(headline.freshness.verifiedAt, locale), headline.freshness.ageDays)
-              : null}
-          </p>
-          <p className="mt-1 text-sm text-muted">{c.introShort}</p>
-
-          {registerStale ? (
-            <div className="mt-4 flex gap-3 rounded-[20px] border border-warn/40 bg-warn-soft p-4 text-warn" role="status">
-              <TriangleAlert aria-hidden="true" className="mt-1 shrink-0" size={20} />
-              <p className="text-base font-semibold">{c.staleDatasetNotice}</p>
-            </div>
-          ) : null}
-
-          <div className="mt-6 flex flex-col gap-3 border-t border-edge pt-6">
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <h2 className="text-lg font-bold text-fg" id="results-title">
-                {c.resultsTitle}
-              </h2>
-              <p aria-live="polite" className="text-sm tabular-nums text-muted">
-                {c.resultsSummary(confirmed.length, needsCheck.length)}
-              </p>
-            </div>
-            <StatusChips
-              counts={{
-                all: confirmed.length + needsCheck.length,
-                confirmed: confirmed.length,
-                check: needsCheck.length,
-              }}
-              locale={locale}
-              onChange={setStatusFilter}
-              value={statusFilter}
-            />
+          <div className="flex flex-col gap-3">
+            <h2 className="text-lg font-bold text-fg" id="results-title">
+              {c.resultsTitle}
+            </h2>
+            {/* The breakdown is already visible in the summary and tabs; keep it for screen-reader announcements. */}
+            <p aria-live="polite" className="sr-only">
+              {c.resultsSummary(confirmed.length, needsCheck.length)}
+            </p>
+            {showStatusChips ? (
+              <StatusChips
+                counts={{
+                  all: confirmed.length + needsCheck.length,
+                  confirmed: confirmed.length,
+                  check: needsCheck.length,
+                }}
+                locale={locale}
+                onChange={setStatusFilter}
+                value={statusFilter}
+              />
+            ) : null}
           </div>
 
           {location.invalidDistrictCode ? (
-            <div className="mt-6 flex gap-3 rounded-[20px] border border-edge bg-idle-soft p-4 text-idle" role="status">
+            <div className="mt-4 flex gap-3 rounded-[20px] border border-edge bg-idle-soft p-4 text-idle" role="status">
               <Info aria-hidden="true" className="mt-1 shrink-0" size={20} />
               <p className="text-base font-semibold">{c.invalidDistrict}</p>
             </div>
           ) : null}
 
           {visible.length ? (
-            <div className="mt-6 grid gap-x-6 gap-y-6 sm:grid-cols-2">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {visible.map(({ market, district, decision }) => (
                 <MarketCard
                   date={location.date}
@@ -1389,7 +1463,7 @@ function HomeView({ locale, location }: { locale: Locale; location: LocationStat
               ))}
             </div>
           ) : (
-            <div className="mt-6 rounded-[20px] bg-raised p-8 text-center">
+            <div className="mt-4 rounded-[20px] bg-raised p-8 text-center">
               <CircleAlert aria-hidden="true" className="mx-auto text-muted" size={24} />
               <h3 className="mt-3 text-xl font-semibold text-fg">{c.noResults}</h3>
               <p className="mx-auto mt-2 max-w-xl text-base text-muted">{c.noResultsHint}</p>
