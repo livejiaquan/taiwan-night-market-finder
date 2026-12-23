@@ -115,8 +115,34 @@ describe("trusted public experience", () => {
     render(<TrustedApp />);
 
     expect(screen.getByText("0 個正常週期候選，7 個資料需再確認")).toBeInTheDocument();
-    expect(screen.getByText(/這份名冊已超過 90 天未重新比對/)).toBeInTheDocument();
+    expect(screen.getByText(/名冊已 9[0-9] 天沒有重新比對/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "武聖夜市" })).not.toBeInTheDocument();
+  });
+
+  it("states a stale register's answer once instead of contradicting it with zero counts", () => {
+    vi.setSystemTime(new Date("2026-11-10T00:00:00Z"));
+    window.history.replaceState({}, "", "/?date=2026-11-15");
+    render(<TrustedApp />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "7 個夜市名冊上排在週日" })).toBeInTheDocument();
+    expect(screen.queryByText(/0 個依週期排定營業/)).not.toBeInTheDocument();
+    // Every candidate needs checking, so the decision tabs would only repeat the same number.
+    expect(screen.queryByRole("group", { name: "依判斷篩選" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(7);
+    // Source and check date are page-level facts; cards do not repeat them.
+    for (const card of screen.getAllByRole("article")) {
+      expect(card).not.toHaveTextContent("臺南市政府經濟發展局");
+    }
+  });
+
+  it("keeps the stale notice without pointing at an empty list", () => {
+    vi.setSystemTime(new Date("2026-11-10T00:00:00Z"));
+    window.history.replaceState({}, "", "/?date=2026-11-15&q=不存在的夜市");
+    render(<TrustedApp />);
+
+    const notice = screen.getByText(/名冊已 9[0-9] 天沒有重新比對/).closest("p");
+    expect(notice).toHaveTextContent("名冊上的夜市出發前都要再確認。");
+    expect(notice).not.toHaveTextContent("以下夜市");
   });
 
   it("shows dataset staleness even when a day-specific conflict wins the decision status", () => {
@@ -126,7 +152,7 @@ describe("trusted public experience", () => {
 
     expect(screen.getByText("0 個正常週期候選，1 個資料需再確認")).toBeInTheDocument();
     expect(screen.getByText("資料來源對這一天有分歧")).toBeInTheDocument();
-    expect(screen.getByText(/這份名冊已超過 90 天未重新比對/)).toBeInTheDocument();
+    expect(screen.getByText(/名冊已 9[0-9] 天沒有重新比對/)).toBeInTheDocument();
   });
 
   it("does not show stale schedule evidence as green while retaining the separately fresh district reference", () => {
@@ -209,11 +235,53 @@ describe("trusted public experience", () => {
     expect(screen.queryByRole("heading", { name: "武聖夜市" })).not.toBeInTheDocument();
   });
 
+  it("only offers decision tabs when the list mixes scheduled and to-check markets", () => {
+    window.history.replaceState({}, "", "/?date=2026-08-14");
+    const { unmount } = render(<TrustedApp />);
+    expect(screen.getByRole("group", { name: "依判斷篩選" })).toBeInTheDocument();
+    unmount();
+
+    window.history.replaceState({}, "", "/?date=2026-08-09");
+    render(<TrustedApp />);
+    expect(screen.queryByRole("group", { name: "依判斷篩選" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(7);
+  });
+
+  it("puts the answer before the district map in reading order", () => {
+    window.history.replaceState({}, "", "/?date=2026-08-14");
+    render(<TrustedApp />);
+
+    const answer = screen.getByRole("heading", { level: 1 });
+    const map = screen.getByRole("heading", { name: "行政區示意圖" });
+    const list = screen.getByRole("heading", { name: "候選夜市" });
+    expect(answer.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(map.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("describes a district filter as a district, not a search", () => {
+    window.history.replaceState({}, "", "/?date=2026-08-14&district=67000320");
+    render(<TrustedApp />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "2 個候選在東區" })).toBeInTheDocument();
+    expect(screen.queryByText(/符合搜尋/)).not.toBeInTheDocument();
+  });
+
+  it("uses singular English for a single match", () => {
+    window.localStorage.setItem("verified-night-market-locale", "en");
+    window.history.replaceState({}, "", "/?date=2026-08-14&q=花園");
+    render(<TrustedApp />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "1 candidate matches your search" }),
+    ).toBeInTheDocument();
+    window.localStorage.removeItem("verified-night-market-locale");
+  });
+
   it("applies the official district code from the schematic district map", () => {
     window.history.replaceState({}, "", "/?date=2026-08-14");
     render(<TrustedApp />);
 
-    fireEvent.click(screen.getByRole("button", { name: "東區：所選日期 2 個候選，名冊共 4 個" }));
+    fireEvent.click(screen.getByRole("button", { name: "東區 2 個候選（所選日期），名冊共 4 個" }));
     expect(window.location.search).toContain("district=67000320");
     expect(screen.getByText("2 個正常週期候選，0 個資料需再確認")).toBeInTheDocument();
   });
@@ -225,7 +293,7 @@ describe("trusted public experience", () => {
     const selected = screen
       .getAllByRole("button", { pressed: true })
       .find((button) => button.getAttribute("aria-label")?.includes("8/14"));
-    expect(selected).toHaveAccessibleName(/8 個依週期有營業$/);
+    expect(selected).toHaveAccessibleName(/8 個，依週期有營業$/);
   });
 
   it("moves a client-side detail navigation back to the top", () => {

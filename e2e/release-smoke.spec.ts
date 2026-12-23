@@ -51,7 +51,7 @@ test.describe("GitHub Pages production release smoke", () => {
     await page.getByRole("link", { name: "Back to candidates" }).click();
     await page.getByLabel("District (optional)").selectOption("67000320");
     await page.getByLabel("Search a market or permitted area").fill("東區");
-    await expect(page.getByRole("main")).toContainText("Candidates to confirm before leaving");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/candidates? in 東區 match(es)? your search/u);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect.poll(() => page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
